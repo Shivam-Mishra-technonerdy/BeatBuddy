@@ -1,52 +1,151 @@
-export default function Topbar() {
+import { memo, useRef, useState, useEffect } from 'react';
+import { SearchIcon, CloseIcon, BellIcon, HomeIcon } from './Icons.jsx';
+
+function Topbar({
+  searchQuery,
+  onSearchChange,
+  isLoggedIn,
+  demoUser,
+  mainViewMode,
+  onNavigateHome,
+  onOpenLogin,
+  onOpenSignup,
+  onLogout,
+}) {
+  const inputRef = useRef(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleOutside);
+    return () => window.removeEventListener('mousedown', handleOutside);
+  }, [menuOpen]);
+
+  const avatarLetter = demoUser?.email
+    ? demoUser.email.charAt(0).toUpperCase()
+    : 'B';
+
   return (
-    <header style={{
-      gridColumn: '1 / span 2', // Stretch across entire width of both grid columns
-      backgroundColor: '#000000',
-      height: '64px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: '0 20px',
-      borderBottom: '1px solid #1a1a1a'
-    }}>
-      {/* Brand Identity Branding Panel */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <span style={{ fontSize: '22px' }}>🎧</span>
-        <h1 style={{ color: '#1DB954', fontSize: '20px', margin: 0, fontWeight: 'bold', letterSpacing: '-0.5px' }}>BeatBuddy</h1>
-      </div>
+    <header className="topbar-section">
+      {/* ── Brand ── */}
+      <button
+        type="button"
+        onClick={onNavigateHome}
+        className="topbar-brand-btn"
+        title="BeatBuddy Home"
+      >
+        <div className="topbar-logo-circle">
+          <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z" />
+            <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+          </svg>
+        </div>
+        <span className="topbar-brand-text">BeatBuddy</span>
+      </button>
 
-      {/* Central Input Navigation Chamber */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', width: '400px' }}>
-        <button style={{
-          background: '#121212', border: 'none', color: '#FFF', borderRadius: '50%', 
-          width: '40px', height: '40px', cursor: 'pointer', fontSize: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center'
-        }}>
-          🏠
+      {/* ── Center: Home + Search bar ── */}
+      <div className="topbar-center-group">
+        <button
+          type="button"
+          className={`topbar-home-btn${mainViewMode === 'home' && !searchQuery ? ' active' : ''}`}
+          onClick={onNavigateHome}
+          title="Home"
+          aria-label="Home"
+        >
+          <HomeIcon size={20} />
         </button>
-        <div style={{ position: 'relative', width: '100%' }}>
-          <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.5 }}>🔍</span>
-          <input 
-            type="text" 
-            placeholder="What do you want to play?" 
-            style={{
-              width: '100%', padding: '12px 12px 12px 40px', borderRadius: '24px', 
-              background: '#242424', border: '1px solid transparent', color: '#FFF', fontSize: '14px', outline: 'none'
-            }}
+
+        <div className="search-wrapper topbar-search-wrap">
+          <div className="search-icon-left">
+            <SearchIcon size={18} />
+          </div>
+
+          <input
+            ref={inputRef}
+            type="text"
+            className="search-input"
+            placeholder="What do you want to play?"
+            value={searchQuery}
+            onChange={e => onSearchChange(e.target.value)}
+            aria-label="Search songs, artists, albums"
           />
+
+          {searchQuery && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => { onSearchChange(''); inputRef.current?.focus(); }}
+              aria-label="Clear search"
+            >
+              <CloseIcon size={15} />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Profile and Notification Corner Anchor Packs */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-        <button style={{ background: 'none', border: 'none', color: '#b3b3b3', fontSize: '20px', cursor: 'pointer' }}>🔔</button>
-        <div style={{
-          width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#1DB954',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '14px', color: '#FFF', cursor: 'pointer'
-        }}>
-          S
+      {/* ── Right: Auth actions (logged-out) OR User controls (logged-in) ── */}
+      {!isLoggedIn ? (
+        <div className="topbar-auth-actions">
+          <button
+            type="button"
+            className="topbar-signup-btn"
+            onClick={onOpenSignup}
+          >
+            Sign up
+          </button>
+          <button
+            type="button"
+            className="topbar-login-btn"
+            onClick={onOpenLogin}
+          >
+            Log in
+          </button>
         </div>
-      </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, position: 'relative' }} ref={menuRef}>
+          <button type="button" className="icon-btn" aria-label="Notifications" title="Notifications">
+            <BellIcon size={20} />
+          </button>
+
+          <button
+            type="button"
+            className="topbar-avatar-btn"
+            onClick={() => setMenuOpen(prev => !prev)}
+            title={demoUser?.email || 'Demo Profile'}
+            aria-label="Account menu"
+          >
+            {avatarLetter}
+          </button>
+
+          {menuOpen && (
+            <div className="topbar-user-menu" role="menu">
+              <div className="topbar-user-menu-header">
+                <div className="topbar-user-menu-badge">Demo Session</div>
+                <div className="topbar-user-menu-email">{demoUser?.email}</div>
+              </div>
+              <button
+                type="button"
+                className="topbar-user-menu-item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onLogout();
+                }}
+              >
+                Log out
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </header>
   );
 }
+
+export default memo(Topbar);
