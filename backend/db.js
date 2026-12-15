@@ -7,7 +7,9 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 // 2. Initialize the low-level PostgreSQL driver connection engine
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+export const pool = new pg.Pool({
+    connectionString: process.env.DATABASE_URL
+});
 
 // 3. Wrap our driver inside Prisma 7's required translator adapter layer
 const adapter = new PrismaPg(pool);

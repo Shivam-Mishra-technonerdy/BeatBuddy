@@ -1,12 +1,45 @@
 import express from 'express';
 import cors from 'cors';
-import prisma from './db.js'; // Import our single, secure Prisma instance
+import testValidationRoutes from "./routes/testValidation.js";
+import authRoutes from "./routes/auth.js";
+import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
+import prisma, { pool } from './db.js'; // Import our single, secure Prisma instance
+
+const PgSession = connectPgSimple(session);
+
+const sessionStore = new PgSession({
+    pool: pool,
+    tableName: "user_sessions",
+    createTableIfMissing: true
+});
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors()); 
+app.use(cors({
+    origin: "http://localhost:5173",
+    credentials: true
+}));
 app.use(express.json());
+
+app.use(session({
+    name: "beatbuddy.sid",
+    store: sessionStore,
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000
+    }
+}));
+
+// Temporary validation testing route
+app.use("/api/test", testValidationRoutes);
+app.use("/api/auth", authRoutes);
 
 // 1. Fetch All Songs Catalog
 app.get('/api/songs', async (req, res) => {

@@ -6,11 +6,20 @@ import MainFeed from './components/MainFeed.jsx';
 import PlayerBar from './components/Playerbar.jsx';
 import LoginPage from './components/LoginPage.jsx';
 import SignupPage from './components/SignupPage.jsx';
+import { useAuth } from './context/AuthContext.jsx';
 
 function App() {
-  // ── Auth & Navigation state (ALWAYS starts logged out, no persistence) ──
-  const [isLoggedIn, setIsLoggedIn]     = useState(false);
-  const [demoUser, setDemoUser]         = useState(null);
+  // ── Shared Authentication State (PostgreSQL session cookie) ──
+  const {
+    user,
+    isAuthenticated,
+    isLoading: authLoading,
+    authError,
+    logout,
+    retrySessionCheck,
+  } = useAuth();
+
+  // ── Navigation & UI state ────────────────────────────────────
   const [activeView, setActiveView]     = useState('app');      // 'app' | 'login' | 'signup'
   const [mainViewMode, setMainViewMode] = useState('home');     // 'home' | 'playlist'
   const [sidebarMode, setSidebarMode]   = useState('normal');   // 'normal' | 'expanded' | 'collapsed'
@@ -320,20 +329,17 @@ function App() {
     setSearchQuery('');
   }, []);
 
-  const handleDemoLogin = useCallback((email) => {
-    setDemoUser({ email });
-    setIsLoggedIn(true);
+  const handleAuthSuccess = useCallback(() => {
     setActiveView('app');
     setMainViewMode('home');
   }, []);
 
-  const handleLogout = useCallback(() => {
-    setIsLoggedIn(false);
-    setDemoUser(null);
+  const handleLogout = useCallback(async () => {
+    await logout();
     setMainViewMode('home');
     setSidebarMode('normal');
     setTempPlaylists([]);
-  }, []);
+  }, [logout]);
 
   const handleCreateTempPlaylist = useCallback((name) => {
     const newPl = {
@@ -356,11 +362,63 @@ function App() {
     setSidebarMode(prev => (prev === 'collapsed' ? 'normal' : 'collapsed'));
   }, []);
 
+  // ── Prevent flashing login/logged-out UI while checking /api/auth/me ──
+  if (authLoading) {
+    return (
+      <div
+        style={{
+          height: '100vh',
+          width: '100vw',
+          backgroundColor: '#121212',
+          color: '#a7a7a7',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 14,
+        }}
+      >
+        Loading BeatBuddy...
+      </div>
+    );
+  }
+
+  // ── Network/server outage during initial session check ───────
+  if (authError && activeView === 'app') {
+    return (
+      <div
+        style={{
+          height: '100vh',
+          width: '100vw',
+          backgroundColor: '#121212',
+          color: '#fff',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 14,
+          padding: 24,
+          textAlign: 'center',
+        }}
+      >
+        <p style={{ fontSize: 16, fontWeight: 700 }}>Unable to connect to BeatBuddy</p>
+        <p style={{ fontSize: 13, color: '#a7a7a7', maxWidth: 380 }}>{authError}</p>
+        <button
+          type="button"
+          className="auth-primary-btn"
+          style={{ width: 'auto', padding: '10px 24px' }}
+          onClick={retrySessionCheck}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   // ── Auth Pages ────────────────────────────────────────────────
   if (activeView === 'login') {
     return (
       <LoginPage
-        onDemoLogin={handleDemoLogin}
+        onSuccess={handleAuthSuccess}
         onNavigateSignup={() => setActiveView('signup')}
         onBack={() => setActiveView('app')}
       />
@@ -370,7 +428,7 @@ function App() {
   if (activeView === 'signup') {
     return (
       <SignupPage
-        onDemoSignup={handleDemoLogin}
+        onSuccess={handleAuthSuccess}
         onNavigateLogin={() => setActiveView('login')}
         onBack={() => setActiveView('app')}
       />
@@ -379,9 +437,9 @@ function App() {
 
   // ── Dynamic grid columns for sidebar expansion/collapse ──────
   const gridClass =
-    isLoggedIn && sidebarMode === 'expanded'
+    isAuthenticated && sidebarMode === 'expanded'
       ? 'app-container sidebar-is-expanded'
-      : isLoggedIn && sidebarMode === 'collapsed'
+      : isAuthenticated && sidebarMode === 'collapsed'
         ? 'app-container sidebar-is-collapsed'
         : 'app-container';
 
@@ -390,8 +448,8 @@ function App() {
       <TopBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        isLoggedIn={isLoggedIn}
-        demoUser={demoUser}
+        isLoggedIn={isAuthenticated}
+        demoUser={user}
         mainViewMode={mainViewMode}
         onNavigateHome={handleNavigateHome}
         onOpenLogin={() => setActiveView('login')}
@@ -400,7 +458,7 @@ function App() {
       />
 
       <Sidebar
-        isLoggedIn={isLoggedIn}
+        isLoggedIn={isAuthenticated}
         playlists={combinedPlaylists}
         selectedPlaylistId={selectedPlaylistId}
         mainViewMode={mainViewMode}
@@ -425,7 +483,7 @@ function App() {
         searchQuery={searchQuery}
         searchResults={searchResults}
         isSearching={isSearching}
-        isLoggedIn={isLoggedIn}
+        isLoggedIn={isAuthenticated}
         mainViewMode={mainViewMode}
         onSelectPlaylist={handleSelectPlaylist}
         onSearchArtist={(artistName) => setSearchQuery(artistName)}
