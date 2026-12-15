@@ -1,32 +1,51 @@
 import { useState } from 'react';
 import { HeadphonesIcon, ArrowLeftIcon } from './Icons.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function LoginPage({ onDemoLogin, onNavigateSignup, onBack }) {
+export default function LoginPage({ onSuccess, onNavigateSignup, onBack }) {
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [providerNotice, setProviderNotice] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setProviderNotice('');
-    const trimmed = email.trim();
-    if (!trimmed) {
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
       setError('Please enter your email address.');
       return;
     }
-    if (!EMAIL_RE.test(trimmed)) {
+    if (!EMAIL_RE.test(trimmedEmail)) {
       setError('Please enter a valid email address (e.g. name@domain.com).');
       return;
     }
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
     setError('');
-    onDemoLogin(trimmed);
+    setSubmitting(true);
+    try {
+      await login({ email: trimmedEmail, password });
+      onSuccess();
+    } catch (err) {
+      setError(err?.message || 'Unable to log in. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleProviderClick = (provider) => {
     setError('');
-    setProviderNotice(`${provider} sign-in is not connected yet in this frontend demo. Enter an email above and click Continue to preview the logged-in experience.`);
+    setProviderNotice(`${provider} sign-in is not connected yet. Please sign in with your email and password above.`);
   };
 
   return (
@@ -52,7 +71,7 @@ export default function LoginPage({ onDemoLogin, onNavigateSignup, onBack }) {
             <input
               id="login-email"
               type="email"
-              className={`auth-input${error ? ' auth-input-error' : ''}`}
+              className={`auth-input${error && !EMAIL_RE.test(email.trim()) ? ' auth-input-error' : ''}`}
               placeholder="name@domain.com"
               value={email}
               onChange={(e) => {
@@ -60,17 +79,32 @@ export default function LoginPage({ onDemoLogin, onNavigateSignup, onBack }) {
                 if (error) setError('');
               }}
               autoComplete="email"
+              disabled={submitting}
             />
-            {error && <p className="auth-error-text">{error}</p>}
           </div>
 
-          <button type="submit" className="auth-primary-btn">
-            Continue
-          </button>
+          <div className="auth-field">
+            <label htmlFor="login-password" className="auth-label">Password</label>
+            <input
+              id="login-password"
+              type="password"
+              className={`auth-input${error ? ' auth-input-error' : ''}`}
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError('');
+              }}
+              autoComplete="current-password"
+              disabled={submitting}
+            />
+          </div>
 
-          <p className="auth-demo-note">
-            Frontend demo preview — no real authentication is performed.
-          </p>
+          {error && <p className="auth-error-text">{error}</p>}
+
+          <button type="submit" className="auth-primary-btn" disabled={submitting}>
+            {submitting ? 'Logging in...' : 'Continue'}
+          </button>
         </form>
 
         <div className="auth-divider">

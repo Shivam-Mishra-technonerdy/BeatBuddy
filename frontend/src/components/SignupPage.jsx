@@ -1,32 +1,66 @@
 import { useState } from 'react';
 import { HeadphonesIcon, ArrowLeftIcon } from './Icons.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function SignupPage({ onDemoSignup, onNavigateLogin, onBack }) {
+export default function SignupPage({ onSuccess, onNavigateLogin, onBack }) {
+  const { signup } = useAuth();
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [providerNotice, setProviderNotice] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setProviderNotice('');
-    const trimmed = email.trim();
-    if (!trimmed) {
+
+    const trimmedUsername = username.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedUsername) {
+      setError('Please enter a username.');
+      return;
+    }
+    if (trimmedUsername.length > 50) {
+      setError('Username must be 50 characters or fewer.');
+      return;
+    }
+    if (!trimmedEmail) {
       setError('Please enter your email address.');
       return;
     }
-    if (!EMAIL_RE.test(trimmed)) {
+    if (!EMAIL_RE.test(trimmedEmail)) {
       setError('Please enter a valid email address (e.g. name@domain.com).');
       return;
     }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+
     setError('');
-    onDemoSignup(trimmed);
+    setSubmitting(true);
+    try {
+      await signup({ username: trimmedUsername, email: trimmedEmail, password });
+      onSuccess();
+    } catch (err) {
+      if (err?.errors?.length) {
+        setError(err.errors.map(issue => issue.message).join(' '));
+      } else {
+        setError(err?.message || 'Unable to create account. Please try again.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleProviderClick = (provider) => {
     setError('');
-    setProviderNotice(`${provider} sign-up is not connected yet in this frontend demo. Enter an email above and click Next to preview the logged-in experience.`);
+    setProviderNotice(`${provider} sign-up is not connected yet. Please sign up with your username, email, and password above.`);
   };
 
   return (
@@ -48,11 +82,28 @@ export default function SignupPage({ onDemoSignup, onNavigateLogin, onBack }) {
 
         <form onSubmit={handleSubmit} noValidate className="auth-form">
           <div className="auth-field">
+            <label htmlFor="signup-username" className="auth-label">Username</label>
+            <input
+              id="signup-username"
+              type="text"
+              className="auth-input"
+              placeholder="Choose a username"
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                if (error) setError('');
+              }}
+              autoComplete="username"
+              disabled={submitting}
+            />
+          </div>
+
+          <div className="auth-field">
             <label htmlFor="signup-email" className="auth-label">Email address</label>
             <input
               id="signup-email"
               type="email"
-              className={`auth-input${error ? ' auth-input-error' : ''}`}
+              className="auth-input"
               placeholder="name@domain.com"
               value={email}
               onChange={(e) => {
@@ -60,17 +111,32 @@ export default function SignupPage({ onDemoSignup, onNavigateLogin, onBack }) {
                 if (error) setError('');
               }}
               autoComplete="email"
+              disabled={submitting}
             />
-            {error && <p className="auth-error-text">{error}</p>}
           </div>
 
-          <button type="submit" className="auth-primary-btn">
-            Next
-          </button>
+          <div className="auth-field">
+            <label htmlFor="signup-password" className="auth-label">Password</label>
+            <input
+              id="signup-password"
+              type="password"
+              className="auth-input"
+              placeholder="At least 8 characters"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError('');
+              }}
+              autoComplete="new-password"
+              disabled={submitting}
+            />
+          </div>
 
-          <p className="auth-demo-note">
-            Frontend demo preview — no account is created on a server.
-          </p>
+          {error && <p className="auth-error-text">{error}</p>}
+
+          <button type="submit" className="auth-primary-btn" disabled={submitting}>
+            {submitting ? 'Creating account...' : 'Next'}
+          </button>
         </form>
 
         <div className="auth-divider">

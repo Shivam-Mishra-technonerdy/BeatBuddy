@@ -14,6 +14,8 @@ function Topbar({
 }) {
   const inputRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -21,15 +23,16 @@ function Topbar({
     const handleOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false);
+        setLogoutError('');
       }
     };
     window.addEventListener('mousedown', handleOutside);
     return () => window.removeEventListener('mousedown', handleOutside);
   }, [menuOpen]);
 
-  const avatarLetter = demoUser?.email
-    ? demoUser.email.charAt(0).toUpperCase()
-    : 'B';
+  const avatarLetter = (demoUser?.username || demoUser?.email || 'B')
+    .charAt(0)
+    .toUpperCase();
 
   return (
     <header className="topbar-section">
@@ -127,18 +130,33 @@ function Topbar({
           {menuOpen && (
             <div className="topbar-user-menu" role="menu">
               <div className="topbar-user-menu-header">
-                <div className="topbar-user-menu-badge">Demo Session</div>
+                <div className="topbar-user-menu-badge">{demoUser?.username || 'Account'}</div>
                 <div className="topbar-user-menu-email">{demoUser?.email}</div>
               </div>
+              {logoutError && (
+                <div style={{ color: '#f15e6c', fontSize: 12, padding: '4px 10px 6px' }}>
+                  {logoutError}
+                </div>
+              )}
               <button
                 type="button"
                 className="topbar-user-menu-item"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onLogout();
+                disabled={loggingOut}
+                onClick={async () => {
+                  if (loggingOut) return;
+                  setLogoutError('');
+                  setLoggingOut(true);
+                  try {
+                    await onLogout();
+                    setMenuOpen(false);
+                  } catch (err) {
+                    setLogoutError(err?.message || 'Logout failed. Please try again.');
+                  } finally {
+                    setLoggingOut(false);
+                  }
                 }}
               >
-                Log out
+                {loggingOut ? 'Logging out...' : 'Log out'}
               </button>
             </div>
           )}
