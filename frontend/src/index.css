@@ -1549,3 +1549,306 @@ button {
     padding: 8px 16px;
   }
 }
+
+
+/* =============================================
+   Playlist Visibility, Context Menus & Walkthrough
+   ============================================= */
+
+.lib-vis-toggle {
+  display: flex;
+  gap: 6px;
+}
+
+.lib-vis-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid #3a3a3a;
+  background: #141414;
+  color: var(--text-subdued);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.lib-vis-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(29, 185, 84, 0.12);
+}
+
+.pl-row-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pl-row-wrap .pl-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.pl-more-btn {
+  opacity: 0;
+  background: none;
+  border: none;
+  color: var(--text-subdued);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.pl-row-wrap:hover .pl-more-btn,
+.pl-more-btn.open {
+  opacity: 1;
+}
+
+.pl-more-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.context-menu {
+  position: absolute;
+  right: 8px;
+  top: 40px;
+  min-width: 210px;
+  background: #282828;
+  border: 1px solid #3c3c3c;
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+  z-index: 300;
+}
+
+.context-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: none;
+  border: none;
+  color: #eaeaea;
+  font-size: 13px;
+  padding: 9px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.context-menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.context-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.context-menu-item.danger {
+  color: #f15e6c;
+}
+
+.context-menu-divider {
+  height: 1px;
+  background: #3a3a3a;
+  margin: 4px 0;
+}
+
+.song-row-more-btn {
+  opacity: 0;
+  background: none;
+  border: none;
+  color: var(--text-subdued);
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.song-row:hover .song-row-more-btn,
+.song-row-more-btn.open {
+  opacity: 1;
+}
+
+.song-row-more-btn:hover {
+  color: #fff;
+}
+
+.discovery-card-more-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+  z-index: 5;
+}
+
+.discovery-card:hover .discovery-card-more-btn,
+.discovery-card-more-btn.open {
+  opacity: 1;
+}
+
+.discovery-card-more-btn:hover {
+  background: rgba(0, 0, 0, 0.9);
+}
+
+/* Confirmation / Rename inline modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 400;
+  padding: 20px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 380px;
+  background: #242424;
+  border: 1px solid #383838;
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+}
+
+/* Toast notification */
+.toast-banner {
+  position: fixed;
+  bottom: 104px;
+  right: 24px;
+  z-index: 350;
+  background: #282828;
+  color: #fff;
+  border: 1px solid #3d3d3d;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  animation: fadeInUp 0.15s ease;
+}
+
+.toast-banner.error {
+  border-color: #f15e6c;
+}
+
+.toast-banner.success {
+  border-color: var(--accent);
+}
+
+/* Guided Walkthrough card */
+.guide-card {
+  position: fixed;
+  bottom: 106px;
+  left: 20px;
+  width: 320px;
+  max-width: calc(100vw - 40px);
+  background: #202020;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 16px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+  z-index: 340;
+  animation: fadeInUp 0.2s ease;
+}
+
+.guide-step-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.guide-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  margin: 6px 0 4px;
+}
+
+.guide-desc {
+  font-size: 13px;
+  color: #d0d0d0;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .pl-more-btn,
+  .song-row-more-btn,
+  .discovery-card-more-btn {
+    opacity: 1;
+  }
+}
+
+
+/* =============================================
+   Contextual Tour Spotlight & Target Visibility
+   ============================================= */
+
+.tour-spotlight {
+  position: fixed;
+  z-index: 360;
+  pointer-events: none;
+  border-radius: 8px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62);
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.tour-target-active {
+  opacity: 1 !important;
+}
+
+.guide-card {
+  z-index: 370;
+}
+
+.guide-fallback-hint {
+  font-size: 11px;
+  color: var(--accent);
+  background: rgba(29, 185, 84, 0.1);
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 12px;
+  line-height: 1.4;
+}

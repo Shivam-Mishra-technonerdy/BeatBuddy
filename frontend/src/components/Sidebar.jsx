@@ -2,6 +2,7 @@ import { memo, useState, useMemo, useRef, useEffect } from 'react';
 import {
   LibraryIcon, PlusIcon, PlaylistIcon, SearchIcon, CloseIcon,
   ExpandIcon, CollapseIcon, ListSortIcon, CheckIcon,
+  MoreVerticalIcon, LockIcon, GlobeIcon,
 } from './Icons.jsx';
 
 function getPlaylistGradient(name = '') {
@@ -40,7 +41,9 @@ function Sidebar({
   sidebarMode,
   onToggleExpand,
   onToggleCollapse,
-  onCreateTempPlaylist,
+  onCreatePlaylist,
+  onUpdatePlaylist,
+  onDeletePlaylist,
   recentlyPlayedPlaylistIds = [],
 }) {
   // ── Logged-out states ────────────────────────────────────────
@@ -57,9 +60,21 @@ function Sidebar({
   // ── Logged-in create playlist inline form ────────────────────
   const [createFormOpen, setCreateFormOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [newPlaylistVisibility, setNewPlaylistVisibility] = useState('PUBLIC');
+  const [creatingPlaylist, setCreatingPlaylist] = useState(false);
+  const [createError, setCreateError] = useState('');
+
+  // ── Playlist ⋮ menu, rename & delete confirmation ────────────
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [renamingPlaylist, setRenamingPlaylist] = useState(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [deletingPlaylist, setDeletingPlaylist] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const sortRef = useRef(null);
   const libSearchRef = useRef(null);
+  const menuContainerRef = useRef(null);
 
   useEffect(() => {
     if (!sortMenuOpen) return;
@@ -72,12 +87,30 @@ function Sidebar({
     return () => window.removeEventListener('mousedown', onOutside);
   }, [sortMenuOpen]);
 
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onOutside = (e) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target)) {
+        setOpenMenuId(null);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    return () => window.removeEventListener('mousedown', onOutside);
+  }, [openMenuId]);
+
   // Reset logged-out popovers when auth state flips
   useEffect(() => {
     setLoginPromptOpen(false);
     setPodcastNoticeOpen(false);
     setCreateFormOpen(false);
+    setNewPlaylistName('');
+    setNewPlaylistVisibility('PUBLIC');
+    setCreateError('');
+    setCreatingPlaylist(false);
     setSortMenuOpen(false);
+    setOpenMenuId(null);
+    setRenamingPlaylist(null);
+    setDeletingPlaylist(null);
   }, [isLoggedIn]);
 
   const hasPlaybackHistory = recentlyPlayedPlaylistIds.length > 0;
@@ -112,13 +145,63 @@ function Sidebar({
     return list;
   }, [isLoggedIn, playlists, libSearchQuery, sortBy, hasPlaybackHistory, recentlyPlayedPlaylistIds]);
 
-  const handleCreateSubmit = (e) => {
+  const handleCreateSubmit = async (e) => {
     e.preventDefault();
+    if (creatingPlaylist) return;
+
     const trimmed = newPlaylistName.trim();
-    if (!trimmed) return;
-    onCreateTempPlaylist(trimmed);
-    setNewPlaylistName('');
-    setCreateFormOpen(false);
+    if (!trimmed) {
+      setCreateError('Please enter a playlist name.');
+      return;
+    }
+
+    setCreateError('');
+    setCreatingPlaylist(true);
+    try {
+      await onCreatePlaylist(trimmed, newPlaylistVisibility);
+      setNewPlaylistName('');
+      setNewPlaylistVisibility('PUBLIC');
+      setCreateFormOpen(false);
+    } catch (err) {
+      setCreateError(err?.message || 'Could not create playlist. Please try again.');
+    } finally {
+      setCreatingPlaylist(false);
+    }
+  };
+
+  const handleRenameSubmit = async (e) => {
+    e.preventDefault();
+    if (!renamingPlaylist || actionBusy) return;
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
+      setActionError('Playlist name cannot be empty.');
+      return;
+    }
+    setActionBusy(true);
+    setActionError('');
+    try {
+      await onUpdatePlaylist(renamingPlaylist.id, { name: trimmed });
+      setRenamingPlaylist(null);
+      setRenameValue('');
+    } catch (err) {
+      setActionError(err?.message || 'Could not rename playlist.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingPlaylist || actionBusy) return;
+    setActionBusy(true);
+    setActionError('');
+    try {
+      await onDeletePlaylist(deletingPlaylist.id);
+      setDeletingPlaylist(null);
+    } catch (err) {
+      setActionError(err?.message || 'Could not delete playlist.');
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const isCollapsed = isLoggedIn && sidebarMode === 'collapsed';
@@ -142,8 +225,10 @@ function Sidebar({
           <button
             type="button"
             className="icon-btn"
+            data-tour="create-playlist"
             onClick={() => {
               onToggleCollapse();
+              setCreateError('');
               setCreateFormOpen(true);
             }}
             title="Create playlist"
@@ -206,10 +291,12 @@ function Sidebar({
           <button
             type="button"
             className="lib-create-pill"
+            data-tour="create-playlist"
             onClick={() => {
               if (!isLoggedIn) {
                 setLoginPromptOpen(prev => !prev);
               } else {
+                setCreateError('');
                 setCreateFormOpen(prev => !prev);
               }
             }}
@@ -413,29 +500,60 @@ function Sidebar({
             </div>
           </div>
 
-          {/* Inline Temporary Playlist Creator (when + Create is clicked) */}
+          {/* Inline Persistent Playlist Creator (when + Create is clicked) */}
           {createFormOpen && (
             <form className="lib-create-form" onSubmit={handleCreateSubmit}>
               <div className="lib-create-form-header">
                 <span>New Playlist</span>
-                <span className="lib-temp-badge">Session only</span>
+                <span className="lib-temp-badge">Saved to library</span>
               </div>
               <input
                 type="text"
                 className="lib-create-input"
                 placeholder="Playlist name..."
                 value={newPlaylistName}
-                onChange={(e) => setNewPlaylistName(e.target.value)}
-                maxLength={50}
+                onChange={(e) => {
+                  setNewPlaylistName(e.target.value);
+                  if (createError) setCreateError('');
+                }}
+                maxLength={100}
+                disabled={creatingPlaylist}
                 autoFocus
               />
+              <div className="lib-vis-toggle" data-tour="visibility-controls" role="group" aria-label="Playlist visibility">
+                <button
+                  type="button"
+                  className={`lib-vis-btn${newPlaylistVisibility === 'PUBLIC' ? ' active' : ''}`}
+                  onClick={() => setNewPlaylistVisibility('PUBLIC')}
+                  disabled={creatingPlaylist}
+                >
+                  <GlobeIcon size={12} />
+                  Public
+                </button>
+                <button
+                  type="button"
+                  className={`lib-vis-btn${newPlaylistVisibility === 'PRIVATE' ? ' active' : ''}`}
+                  onClick={() => setNewPlaylistVisibility('PRIVATE')}
+                  disabled={creatingPlaylist}
+                >
+                  <LockIcon size={12} />
+                  Private
+                </button>
+              </div>
+              {createError && (
+                <p style={{ color: '#f15e6c', fontSize: 12, margin: 0 }}>
+                  {createError}
+                </p>
+              )}
               <div className="lib-create-form-actions">
                 <button
                   type="button"
                   className="lib-create-cancel"
+                  disabled={creatingPlaylist}
                   onClick={() => {
                     setCreateFormOpen(false);
                     setNewPlaylistName('');
+                    setCreateError('');
                   }}
                 >
                   Cancel
@@ -443,16 +561,16 @@ function Sidebar({
                 <button
                   type="submit"
                   className="lib-create-submit"
-                  disabled={!newPlaylistName.trim()}
+                  disabled={creatingPlaylist}
                 >
-                  Create
+                  {creatingPlaylist ? 'Creating...' : 'Create'}
                 </button>
               </div>
             </form>
           )}
 
           {/* Scrollable Playlist List */}
-          <div className="sidebar-playlist-scroll">
+          <div className="sidebar-playlist-scroll" ref={menuContainerRef}>
             {visiblePlaylists.length === 0 ? (
               <div className="sidebar-empty-msg">
                 {libSearchQuery ? 'No matching playlists' : 'No playlists yet'}
@@ -460,63 +578,217 @@ function Sidebar({
             ) : (
               visiblePlaylists.map(pl => {
                 const isActive = mainViewMode === 'playlist' && pl.id === selectedPlaylistId;
+                const isMenuOpen = openMenuId === pl.id;
+                const isPrivate = pl.visibility === 'PRIVATE';
+
                 return (
-                  <div
-                    key={pl.id}
-                    className={`pl-item${isActive ? ' pl-active' : ''}`}
-                    onClick={() => onSelectPlaylist(pl.id)}
-                    title={pl.name}
-                  >
+                  <div key={pl.id} className="pl-row-wrap">
                     <div
-                      style={{
-                        width: isExpanded ? 44 : 38,
-                        height: isExpanded ? 44 : 38,
-                        borderRadius: 4,
-                        background: getPlaylistGradient(pl.name),
-                        flexShrink: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
+                      className={`pl-item${isActive ? ' pl-active' : ''}`}
+                      data-tour="playlist-entry"
+                      onClick={() => onSelectPlaylist(pl.id)}
+                      title={pl.name}
                     >
-                      <PlaylistIcon size={16} style={{ color: 'rgba(255,255,255,0.8)' }} />
+                      <div
+                        style={{
+                          width: isExpanded ? 44 : 38,
+                          height: isExpanded ? 44 : 38,
+                          borderRadius: 4,
+                          background: getPlaylistGradient(pl.name),
+                          flexShrink: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <PlaylistIcon size={16} style={{ color: 'rgba(255,255,255,0.8)' }} />
+                      </div>
+
+                      <div style={{ overflow: 'hidden', flex: 1 }}>
+                        <div
+                          style={{
+                            fontWeight: isActive ? 600 : 400,
+                            color: isActive ? '#1db954' : '#fff',
+                            fontSize: 13,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          {pl.name}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 11,
+                            color: '#6a6a6a',
+                            marginTop: 2,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {isPrivate && <LockIcon size={11} style={{ flexShrink: 0 }} />}
+                          <span>
+                            {isPrivate ? 'Private' : 'Public'}
+                            {isExpanded && pl.created_at
+                              ? ` · ${new Date(pl.created_at).toLocaleDateString()}`
+                              : ''}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div style={{ overflow: 'hidden', flex: 1 }}>
-                      <div
-                        style={{
-                          fontWeight: isActive ? 600 : 400,
-                          color: isActive ? '#1db954' : '#fff',
-                          fontSize: 13,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          lineHeight: 1.3,
-                        }}
-                      >
-                        {pl.name}
+                    <button
+                      type="button"
+                      className={`pl-more-btn${isMenuOpen ? ' open' : ''}`}
+                      data-tour="playlist-menu"
+                      aria-label={`Manage ${pl.name}`}
+                      title="Playlist options"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuId(isMenuOpen ? null : pl.id);
+                      }}
+                    >
+                      <MoreVerticalIcon size={15} />
+                    </button>
+
+                    {isMenuOpen && (
+                      <div className="context-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="context-menu-item"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setActionError('');
+                            setRenamingPlaylist(pl);
+                            setRenameValue(pl.name);
+                          }}
+                        >
+                          <span>Rename playlist</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="context-menu-item"
+                          onClick={async () => {
+                            setOpenMenuId(null);
+                            await onUpdatePlaylist(pl.id, {
+                              visibility: isPrivate ? 'PUBLIC' : 'PRIVATE',
+                            });
+                          }}
+                        >
+                          <span>{isPrivate ? 'Make Public' : 'Make Private'}</span>
+                          {isPrivate ? <GlobeIcon size={13} /> : <LockIcon size={13} />}
+                        </button>
+
+                        {!isPrivate && (
+                          <button
+                            type="button"
+                            className="context-menu-item"
+                            onClick={async () => {
+                              setOpenMenuId(null);
+                              await onUpdatePlaylist(pl.id, {
+                                is_on_profile: !pl.is_on_profile,
+                              });
+                            }}
+                          >
+                            <span>{pl.is_on_profile ? 'Hide from profile' : 'Show on profile'}</span>
+                            {pl.is_on_profile && <CheckIcon size={13} />}
+                          </button>
+                        )}
+
+                        <div className="context-menu-divider" />
+
+                        <button
+                          type="button"
+                          className="context-menu-item danger"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setActionError('');
+                            setDeletingPlaylist(pl);
+                          }}
+                        >
+                          <span>Delete playlist</span>
+                        </button>
                       </div>
-                      <div
-                        style={{
-                          fontSize: 11,
-                          color: '#6a6a6a',
-                          marginTop: 2,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {pl.isTemp
-                          ? 'Playlist · Temporary'
-                          : isExpanded && pl.created_at
-                            ? `Playlist · Added ${new Date(pl.created_at).toLocaleDateString()}`
-                            : 'Playlist'}
-                      </div>
-                    </div>
+                    )}
                   </div>
                 );
               })
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Rename Playlist Modal */}
+      {renamingPlaylist && (
+        <div className="modal-backdrop" onClick={() => !actionBusy && setRenamingPlaylist(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Rename playlist">
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Rename playlist</h3>
+            <form onSubmit={handleRenameSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <input
+                type="text"
+                className="lib-create-input"
+                value={renameValue}
+                onChange={(e) => {
+                  setRenameValue(e.target.value);
+                  if (actionError) setActionError('');
+                }}
+                maxLength={100}
+                disabled={actionBusy}
+                autoFocus
+              />
+              {actionError && <p style={{ color: '#f15e6c', fontSize: 12, margin: 0 }}>{actionError}</p>}
+              <div className="lib-create-form-actions">
+                <button
+                  type="button"
+                  className="lib-create-cancel"
+                  disabled={actionBusy}
+                  onClick={() => setRenamingPlaylist(null)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="lib-create-submit" disabled={actionBusy}>
+                  {actionBusy ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Playlist Confirmation Modal */}
+      {deletingPlaylist && (
+        <div className="modal-backdrop" onClick={() => !actionBusy && setDeletingPlaylist(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Delete playlist">
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Delete playlist?</h3>
+            <p style={{ fontSize: 13, color: '#b3b3b3', marginBottom: 16, lineHeight: 1.45 }}>
+              Are you sure you want to delete <strong style={{ color: '#fff' }}>{deletingPlaylist.name}</strong>? This action cannot be undone.
+            </p>
+            {actionError && <p style={{ color: '#f15e6c', fontSize: 12, marginBottom: 12 }}>{actionError}</p>}
+            <div className="lib-create-form-actions">
+              <button
+                type="button"
+                className="lib-create-cancel"
+                disabled={actionBusy}
+                onClick={() => setDeletingPlaylist(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="lib-create-submit"
+                style={{ background: '#e91429', color: '#fff' }}
+                disabled={actionBusy}
+                onClick={handleConfirmDelete}
+              >
+                {actionBusy ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}
