@@ -227,3 +227,41 @@ export const CheckIcon = ({ size = 16, ...rest }) => (
     <polyline points="20 6 9 17 4 12" />
   </svg>
 );
+
+export const MoreVerticalIcon = ({ size = 16, ...rest }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" {...rest}>
+    <circle cx="12" cy="5" r="1.8" />
+    <circle cx="12" cy="12" r="1.8" />
+    <circle cx="12" cy="19" r="1.8" />
+  </svg>
+);
+
+export const HelpCircleIcon = ({ size = 18, ...rest }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...BASE} {...rest}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <line x1="12" y1="17" x2="12.01" y2="17" />
+  </svg>
+);
+
+export const LockIcon = ({ size = 13, ...rest }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...BASE} {...rest}>
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+);
+
+export const GlobeIcon = ({ size = 13, ...rest }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...BASE} {...rest}>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="2" y1="12" x2="22" y2="12" />
+    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+  </svg>
+);
+
+export const UserIcon = ({ size = 16, ...rest }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" {...BASE} {...rest}>
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+  </svg>
+);

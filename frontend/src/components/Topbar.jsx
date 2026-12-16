@@ -1,5 +1,5 @@
 import { memo, useRef, useState, useEffect } from 'react';
-import { SearchIcon, CloseIcon, BellIcon, HomeIcon } from './Icons.jsx';
+import { SearchIcon, CloseIcon, BellIcon, HomeIcon, HelpCircleIcon } from './Icons.jsx';
 
 function Topbar({
   searchQuery,
@@ -11,6 +11,7 @@ function Topbar({
   onOpenLogin,
   onOpenSignup,
   onLogout,
+  onOpenGuide,
 }) {
   const inputRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -98,6 +99,15 @@ function Topbar({
         <div className="topbar-auth-actions">
           <button
             type="button"
+            className="icon-btn"
+            onClick={onOpenGuide}
+            title="Walkthrough Guide"
+            aria-label="Open guided walkthrough"
+          >
+            <HelpCircleIcon size={20} />
+          </button>
+          <button
+            type="button"
             className="topbar-signup-btn"
             onClick={onOpenSignup}
           >
@@ -113,6 +123,16 @@ function Topbar({
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, position: 'relative' }} ref={menuRef}>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onOpenGuide}
+            title="Walkthrough Guide"
+            aria-label="Open guided walkthrough"
+          >
+            <HelpCircleIcon size={20} />
+          </button>
+
           <button type="button" className="icon-btn" aria-label="Notifications" title="Notifications">
             <BellIcon size={20} />
           </button>
